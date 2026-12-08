@@ -2,7 +2,7 @@
 # Start the image with MySQL 8.4 the way futomaki runs it (uid 2368 by default, no capabilities,
 # no-new-privileges, read-only root, tmpfs /tmp, fresh content volume, a dedicated database user),
 # then check:
-#   - it runs as uid 2368, gosu/npm/yarn/pnpm are gone, Ghost is the expected version
+#   - it runs as uid 2368, gosu/npm/yarn/pnpm/ghost-cli are gone, Ghost is the expected version
 #   - the content volume is seeded from content.orig (themes) by the entrypoint's non-root branch
 #   - first-run setup, admin session login, publishing a post, the public post page
 #   - an image upload is written to the content volume and served
@@ -64,16 +64,17 @@ start
 
 uid="$($docker exec "$tag" sh -c 'stat -c %u /proc/1')"
 [ "$uid" = 2368 ] || { echo "smoke: FAIL runs as uid $uid, expected 2368"; exit 1; }
-for b in gosu npm npx corepack pnpm yarn; do
+for b in gosu npm npx corepack pnpm yarn ghost; do
   $docker exec "$tag" sh -c "command -v $b" >/dev/null 2>&1 && { echo "smoke: FAIL $b is still in the image"; exit 1; }
 done
+$docker exec "$tag" test ! -e /usr/local/lib/ghost-cli || { echo "smoke: FAIL ghost-cli still present"; exit 1; }
 $docker exec "$tag" test ! -e /var/lib/ghost/.pnpm-store || { echo "smoke: FAIL .pnpm-store still present"; exit 1; }
 version="$(admin GET /site/ | jq -r .site.version)"
 [ "${want_version%.*}" = "$version" ] || [ "$want_version" = "$version" ] \
   || { echo "smoke: FAIL Ghost reports version $version, expected $want_version"; exit 1; }
 $docker exec "$tag" test -d /var/lib/ghost/content/themes/casper || $docker exec "$tag" sh -c 'ls /var/lib/ghost/content/themes | grep -q .' \
   || { echo "smoke: FAIL content volume was not seeded with themes"; exit 1; }
-echo "smoke: uid 2368, no gosu/npm/yarn/pnpm, Ghost $version, content seeded"
+echo "smoke: uid 2368, no gosu/npm/yarn/pnpm/ghost-cli, Ghost $version, content seeded"
 
 admin POST /authentication/setup/ -H 'Content-Type: application/json' \
   -d "$(jq -nc --arg p "$password" '{setup:[{name:"Smoke",email:"smoke@example.com",password:$p,blogTitle:"Smoke"}]}')" >/dev/null
