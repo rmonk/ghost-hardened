@@ -9,6 +9,8 @@
 #   - gosu: upstream starts as root and drops to `node` (uid 1000) with it; this image starts as
 #     uid 2368, so the entrypoint takes its non-root branch and gosu is never needed
 #   - global npm/npx, corepack and its pnpm/yarn shims, yarn v1 (/opt/yarn-*)
+#   - ghost-cli (/usr/local/lib/ghost-cli and the `ghost` command): the official image's build
+#     installs Ghost with it; the entrypoint and CMD run node directly
 #   - /var/lib/ghost/.pnpm-store: the package manager's build cache (584 MB at 6.78.0), which
 #     also holds a stray Go binary. node_modules keep their own copies of the files they use.
 #
@@ -43,9 +45,10 @@ RUN set -eu; \
     apt-get upgrade -y; \
     rm -rf /var/lib/apt/lists/*; \
     rm -f /usr/local/bin/gosu /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
-          /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg; \
+          /usr/local/bin/pnpm /usr/local/bin/pnpx /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+          /usr/local/bin/ghost; \
     rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
-           /var/lib/ghost/.pnpm-store; \
+           /usr/local/lib/ghost-cli /var/lib/ghost/.pnpm-store; \
     groupadd -g "${GHOST_GID}" ghost; \
     useradd -u "${GHOST_UID}" -g "${GHOST_GID}" -M -d /var/lib/ghost -s /usr/sbin/nologin ghost; \
     node -e "require('/var/lib/ghost/current/package.json')"
@@ -53,7 +56,7 @@ RUN set -eu; \
 LABEL org.opencontainers.image.title="ghost (hardened)" \
       org.opencontainers.image.version="${HARDENED_VERSION}" \
       org.opencontainers.image.source="${HARDENED_SOURCE}" \
-      org.opencontainers.image.description="Ghost ${UPSTREAM_VERSION}: official image minus gosu/npm/yarn/pnpm store, current Debian, uid 2368" \
+      org.opencontainers.image.description="Ghost ${UPSTREAM_VERSION}: official image minus gosu/npm/yarn/ghost-cli/pnpm store, current Debian, uid 2368" \
       org.ghost-hardened.upstream-version="${UPSTREAM_VERSION}" \
       org.ghost-hardened.upstream-digest="${UPSTREAM_DIGEST}"
 
